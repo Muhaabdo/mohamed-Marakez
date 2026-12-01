@@ -13,6 +13,7 @@ SRC, OUT = ROOT / "js" / "script.js", ROOT / "js" / "script.en.js"
 
 STRINGS = {
     "جاري الإرسال…": "Sending…",
+    "حصلت مشكلة في الإرسال، جرّب تاني بعد لحظات.": "Something went wrong while sending, please try again in a moment.",
     "احصل على قائمة الأسعار": "Get the price list",
     "قائمة الأسعار": "Price list",
     "إغلاق": "Close",

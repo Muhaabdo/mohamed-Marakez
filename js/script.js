@@ -7,7 +7,9 @@
 (function () {
   "use strict";
 
-  var LEADS_ENDPOINT = "https://script.google.com/macros/s/AKfycbxEXrE6u819hFgPhfzzE8_kyVs1AjZ3d-jCM0UgufpEdeNRmOqvoho2LkVEGX_AsNzVxA/exec";
+  /* Leads are emailed through Resend by send-lead.php (site root, Hostinger).
+     The Resend API key lives in resend-config.php on the server, never here. */
+  var LEADS_ENDPOINT = "/send-lead.php";
 
   /* ---------------- Submit guard (all lead forms) ----------------
      Call after validation passes. Returns false if this form is already
@@ -26,23 +28,51 @@
     return true;
   }
 
+  function stopSending(form) {
+    form.removeAttribute("data-sending");
+    var btn = form.querySelector("[type=submit]");
+    if (btn && btn.hasAttribute("data-label")) {
+      btn.innerHTML = btn.getAttribute("data-label");
+      btn.disabled = false;
+      btn.classList.remove("is-sending");
+    }
+  }
+
   /* Back button can restore the page from cache with the button still
      locked — reset every form that was mid-send. */
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;
-    document.querySelectorAll('form[data-sending="1"]').forEach(function (form) {
-      form.removeAttribute("data-sending");
-      var btn = form.querySelector("[type=submit]");
-      if (btn && btn.hasAttribute("data-label")) {
-        btn.innerHTML = btn.getAttribute("data-label");
-        btn.disabled = false;
-        btn.classList.remove("is-sending");
-      }
-    });
+    document.querySelectorAll('form[data-sending="1"]').forEach(stopSending);
   });
 
+  /* POST the lead to send-lead.php. On success go to the thank-you page (the
+     GTM conversion fires there); on failure unlock the form and show an
+     error so the visitor can retry and the lead isn't lost silently. */
+  function sendLead(form, payload) {
+    var errEl = form.querySelector(".lead-error");
+    if (errEl) errEl.hidden = true;
+    fetch(LEADS_ENDPOINT, { method: "POST", body: payload, headers: { "Accept": "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        try { sessionStorage.setItem("mkz_lead_submitted", "1"); } catch (e) {}
+        window.location.href = "thank-you";
+      })
+      .catch(function () {
+        stopSending(form);
+        if (!errEl) {
+          errEl = document.createElement("p");
+          errEl.className = "lead-error";
+          errEl.setAttribute("role", "alert");
+          errEl.textContent = "حصلت مشكلة في الإرسال، جرّب تاني بعد لحظات.";
+          var btn = form.querySelector("[type=submit]");
+          form.insertBefore(errEl, btn ? btn.nextSibling : null);
+        }
+        errEl.hidden = false;
+      });
+  }
+
   /* ---------------- Marketing attribution (gclid / utm_*) ----------------
-     The lead sheet has columns for these, so we capture them from the URL
+     The lead email shows these, so we capture them from the URL
      the first time they appear and keep them in sessionStorage for the rest
      of the visit (in case the lead form is submitted from a later page). */
   function captureAttribution() {
@@ -215,15 +245,7 @@
         formType: (currentForm ? currentForm + "_" : currentUnit ? "unit_card_" : "lead_form_") + currentPageKey()
       });
 
-      /* Google Apps Script web apps don't send CORS headers, so the request
-         is fired in no-cors mode: it still reaches the script and appends
-         the row, we just can't read a response back. */
-      fetch(LEADS_ENDPOINT, { method: "POST", mode: "no-cors", body: payload })
-        .catch(function () { /* ignore network errors, still forward the user */ })
-        .then(function () {
-          try { sessionStorage.setItem("mkz_lead_submitted", "1"); } catch (e) {}
-          window.location.href = "thank-you";
-        });
+      sendLead(form, payload);
     });
   }
 
@@ -484,7 +506,7 @@
      the main lead modal it can reappear (with a cooldown) if dismissed,
      but stops for good once a lead is submitted anywhere on the page. */
   /* Scroll-popup copy per page (key = page URL without .html). The project is
-     also sent to the sheet. Pages not listed fall back to POPUP_DEFAULT. */
+     also sent with the lead. Pages not listed fall back to POPUP_DEFAULT. */
   var POPUP_PAGES = {
     "district-5": { project: "District 5", title: "شقتك جاهزة للاستلام في قلب القاهرة الجديدة", sub: "نبعتلك أسعار District 5 وخطط السداد" },
     "crescent-walk": { project: "Crescent Walk", title: "شقق وفيلات في قلب التجمع السادس", sub: "نبعتلك أسعار Crescent Walk وخطط السداد" },
@@ -588,12 +610,7 @@
         formType: "scroll_popup_" + pageKey
       });
 
-      fetch(LEADS_ENDPOINT, { method: "POST", mode: "no-cors", body: payload })
-        .catch(function () {})
-        .then(function () {
-          try { sessionStorage.setItem("mkz_lead_submitted", "1"); } catch (e) {}
-          window.location.href = "thank-you";
-        });
+      sendLead(form, payload);
     });
 
     window.addEventListener("scroll", function () {
@@ -714,7 +731,7 @@
       downLbl.textContent = "المقدم (" + p.down + "%) يبدأ من";
       downEl.textContent = fmt(u.price * p.down / 100) + " ج.م";
       instLbl.textContent = "القسط" + (p.years ? " على " + p.years + " سنين" : "");
-      // The plan travels with the unit type so sales sees it in the sheet/email
+      // The plan travels with the unit type so sales sees it in the lead email
       cta.setAttribute("data-unit", u.name + (p.label ? " — " + p.label : ""));
       cta.setAttribute("aria-label", u.label || "اطلب خطة السداد");
       mark(".pc-tab", "data-i", curUnit);
@@ -732,7 +749,7 @@
 
   /* ---------------- Inline lead form (form[data-inline-lead]) ----------------
      A form placed directly in the page (e.g. the ORA hub's budget form)
-     instead of the modal. Sends the same fields to the same sheet. */
+     instead of the modal. Sends the same fields to the same endpoint. */
   function initInlineLeadForms() {
     var PHONE_RE = /^\+?\d{8,15}$/;
     document.querySelectorAll("form[data-inline-lead]").forEach(function (form) {
@@ -767,12 +784,7 @@
         });
 
         if (!startSending(form)) return;
-        fetch(LEADS_ENDPOINT, { method: "POST", mode: "no-cors", body: payload })
-          .catch(function () {})
-          .then(function () {
-            try { sessionStorage.setItem("mkz_lead_submitted", "1"); } catch (e) {}
-            window.location.href = "thank-you";
-          });
+        sendLead(form, payload);
       });
       form.phone.addEventListener("input", function () { form.phone.setCustomValidity(""); });
     });

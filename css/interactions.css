@@ -329,3 +329,7 @@ button.is-sending{cursor:wait!important;opacity:.85;display:inline-flex;align-it
 .mkzu-actions .mkzu-cta:hover{background:#c93a31;border-color:#c93a31}
 .cta-pair{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
 @media (max-width:700px){.hr-ctas,.cta-pair{flex-direction:column;align-items:stretch}.hr-ctas .hr-cta{width:100%;justify-content:center;box-sizing:border-box}.cta-pair .mkzd-cta,.cta-pair .pb-cta{width:100%;justify-content:center}}
+
+/* Lead form send error (all lead forms) */
+.lead-error{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:#fdecea;color:#b3261e;font-size:13.5px;font-weight:700;text-align:center;line-height:1.6}
+.lead-error[hidden]{display:none}

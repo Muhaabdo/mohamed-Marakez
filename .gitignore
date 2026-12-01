@@ -5,3 +5,6 @@
 # Local test harness files
 __*.html
 __pycache__/
+
+# Resend API key (lives only on the server)
+resend-config.php

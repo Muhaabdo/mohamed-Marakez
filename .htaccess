@@ -32,3 +32,8 @@ RewriteRule ^(.*[^/])$ $1.html [L]
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# Resend key file must never be served if it is placed in the site root
+<Files "resend-config.php">
+  Require all denied
+</Files>
