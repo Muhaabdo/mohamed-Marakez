@@ -31,7 +31,7 @@
 /* close buttons and floating contact move to the right-hand side */
 .lf-close{left:auto;right:16px}
 .qp-close{left:auto;right:12px}
-.fc-wrap{left:auto;right:18px}
+.fc-form{left:auto;right:18px}
 
 /* footer disclaimer accent on the leading edge */
 .ft-disclaimer{border-right:1px solid rgba(255,255,255,.10);border-left:4px solid var(--coral)}

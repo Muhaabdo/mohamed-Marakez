@@ -74,6 +74,7 @@
   function initLeadModal() {
     var triggers = document.querySelectorAll("[data-lead-open]");
     if (!triggers.length) return;
+    var LEAD_PROJECTS = (document.body.getAttribute("data-lead-projects") || "District 5|Crescent Walk|Ramla|Shams Soma").split("|");
 
     var overlay = document.createElement("div");
     overlay.className = "lf-overlay";
@@ -100,10 +101,7 @@
             '<label class="lf-label" for="lf-project">Project of interest <span class="lf-req">*</span></label>' +
             '<select class="lf-input lf-select" id="lf-project" name="project" required>' +
               '<option value="" disabled selected>Select a project</option>' +
-              '<option value="District 5">District 5</option>' +
-              '<option value="Crescent Walk">Crescent Walk</option>' +
-              '<option value="Ramla">Ramla</option>' +
-              '<option value="Shams Soma">Shams Soma</option>' +
+              LEAD_PROJECTS.map(function (p) { return '<option value="' + p + '">' + p + '</option>'; }).join("") +
             '</select>' +
           '</div>' +
           '<div class="lf-optional-tag"><span>Optional details that help us recommend the right unit</span></div>' +
@@ -177,7 +175,7 @@
     triggers.forEach(function (btn) {
       btn.addEventListener("click", function () {
         var label = btn.getAttribute("aria-label") || "";
-        var project = ["District 5", "Crescent Walk", "Ramla", "Shams Soma"].find(function (p) {
+        var project = btn.getAttribute("data-project") || LEAD_PROJECTS.find(function (p) {
           return label.indexOf(p) !== -1;
         });
         currentForm = btn.getAttribute("data-form") || "";
@@ -484,18 +482,18 @@
 
   /* ---------------- Scroll-triggered quick-capture popup ----------------
      Shows after the visitor scrolls halfway down the page, offering to
-     send current offers over WhatsApp in exchange for name + phone. Unlike
+     send current offers in exchange for name + phone. Unlike
      the main lead modal it can reappear (with a cooldown) if dismissed,
      but stops for good once a lead is submitted anywhere on the page. */
   /* Scroll-popup copy per page (key = page URL without .html). The project is
      also sent to the sheet. Pages not listed fall back to POPUP_DEFAULT. */
   var POPUP_PAGES = {
-    "district-5": { project: "District 5", title: "Your ready-to-move apartment in the heart of New Cairo", sub: "We will send you District 5 prices and payment plans on WhatsApp" },
-    "crescent-walk": { project: "Crescent Walk", title: "Apartments and villas in the heart of the 6th Settlement", sub: "We will send you Crescent Walk prices and payment plans on WhatsApp" },
-    "ramla": { project: "Ramla", title: "Your fully finished home on the Ras El Hekma coast", sub: "We will send you Ramla prices and payment plans on WhatsApp" },
-    "shams-soma": { project: "Shams Soma", title: "Reserve early at Shams Soma on the Red Sea", sub: "We will send you unit details and payment plans on WhatsApp" },
+    "district-5": { project: "District 5", title: "Your ready-to-move apartment in the heart of New Cairo", sub: "We will send you District 5 prices and payment plans" },
+    "crescent-walk": { project: "Crescent Walk", title: "Apartments and villas in the heart of the 6th Settlement", sub: "We will send you Crescent Walk prices and payment plans" },
+    "ramla": { project: "Ramla", title: "Your fully finished home on the Ras El Hekma coast", sub: "We will send you Ramla prices and payment plans" },
+    "shams-soma": { project: "Shams Soma", title: "Reserve early at Shams Soma on the Red Sea", sub: "We will send you unit details and payment plans" },
   };
-  var POPUP_DEFAULT = { project: "", title: "Get the current offers on WhatsApp", sub: "" };
+  var POPUP_DEFAULT = { project: "", title: "Get the current offers", sub: "" };
 
   function currentPageKey() {
     var slug = window.location.pathname.split("/").pop().replace(/\.html$/, "");
@@ -610,36 +608,29 @@
     }, { passive: true });
   }
 
-  /* ---------------- Floating WhatsApp / call buttons ----------------
-     Secondary contact option, only on pages whose <body> has
-     data-float-contact. Appears once the visitor scrolls past the hero.
-     Click tracking is done in GTM (not here). */
-  var CONTACT_PHONE = "201220170162";
+  /* ---------------- Floating lead-form button ----------------
+     Only on pages whose <body> has data-float-form. Appears once the visitor
+     scrolls past the hero and opens the lead modal. Must run before
+     initLeadModal so it is picked up as a trigger. */
+  function initFloatingForm() {
+    if (!document.body.hasAttribute("data-float-form")) return;
 
-  function initFloatingContact() {
-    if (!document.body.hasAttribute("data-float-contact")) return;
-
-    var pageKey = currentPageKey();
-    var project = (POPUP_PAGES[pageKey] || POPUP_DEFAULT).project;
-    var waText = project
-      ? "Hello, I would like the prices and payment plans for " + project
-      : "Hello, I would like the prices and payment plans";
-
-    var wrap = document.createElement("div");
-    wrap.className = "fc-wrap";
-    wrap.innerHTML =
-      '<a class="fc-btn fc-call" href="tel:+' + CONTACT_PHONE + '" aria-label="Call us" data-contact="call">' +
-        '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.58.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"></path></svg>' +
-      '</a>' +
-      '<a class="fc-btn fc-wa" href="https://wa.me/' + CONTACT_PHONE + '?text=' + encodeURIComponent(waText) + '" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" data-contact="whatsapp">' +
-        '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 004.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0012.04 2zm5.79 14.16c-.24.68-1.42 1.31-1.95 1.35-.5.05-.99.24-3.34-.7-2.83-1.12-4.63-4.02-4.77-4.21-.14-.19-1.14-1.51-1.14-2.89s.72-2.05.98-2.33c.24-.28.53-.35.71-.35.18 0 .35.01.5.01.16 0 .38-.06.59.45.24.58.79 2.02.86 2.16.07.14.12.3.02.49-.09.19-.14.3-.28.46-.14.16-.29.35-.42.47-.14.14-.28.29-.12.57.16.28.71 1.17 1.53 1.9 1.05.94 1.94 1.23 2.22 1.37.28.14.44.12.6-.07.18-.19.7-.81.88-1.09.18-.28.37-.23.61-.14.24.09 1.55.73 1.81.86.28.14.46.21.53.32.07.12.07.66-.17 1.34z"></path></svg>' +
-      '</a>';
-    document.body.appendChild(wrap);
+    var project = (POPUP_PAGES[currentPageKey()] || POPUP_DEFAULT).project;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fc-form";
+    btn.setAttribute("data-lead-open", "");
+    btn.setAttribute("data-form", "floating");
+    if (project) btn.setAttribute("data-project", project);
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>' +
+      '<span>Get prices</span>';
+    document.body.appendChild(btn);
 
     var hero = document.querySelector(".hr-hero");
     function update() {
       var threshold = hero ? hero.offsetTop + hero.offsetHeight * 0.6 : 300;
-      wrap.classList.toggle("is-visible", window.scrollY > threshold);
+      btn.classList.toggle("is-visible", window.scrollY > threshold);
     }
     window.addEventListener("scroll", update, { passive: true });
     update();
@@ -795,12 +786,12 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     initPayCalc();
+    initFloatingForm();
     initLeadModal();
     initMiniCarousels();
     initGallery();
     initCookieBanner();
     initQuickPopup();
-    initFloatingContact();
     initInlineLeadForms();
   });
 })();
